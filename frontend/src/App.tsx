@@ -24,12 +24,18 @@ export default function App() {
     setBusy(true);
     try {
       const uploaded = await uploadVideo(file, webcam);
-      setState({
-        projectId: uploaded.project_id,
-        filename: uploaded.filename,
-        metadata: uploaded.metadata,
-        videoUrl: URL.createObjectURL(file)
+      setState((current) => {
+        if (current.videoUrl) URL.revokeObjectURL(current.videoUrl);
+        return {
+          projectId: uploaded.project_id,
+          filename: uploaded.filename,
+          metadata: uploaded.metadata,
+          videoUrl: URL.createObjectURL(file),
+          error: undefined
+        };
       });
+    } catch (error) {
+      setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Upload failed" }));
     } finally {
       setBusy(false);
     }
@@ -38,21 +44,31 @@ export default function App() {
   const handleProcess = useCallback(async () => {
     if (!state.projectId) return;
     setBusy(true);
-    const status = await startProcessing(state.projectId);
-    setState((current) => ({ ...current, status }));
+    try {
+      const status = await startProcessing(state.projectId);
+      setState((current) => ({ ...current, status, error: undefined }));
+    } catch (error) {
+      setBusy(false);
+      setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Processing failed" }));
+    }
   }, [state.projectId]);
 
   useEffect(() => {
     if (!state.projectId || state.status?.state !== "processing") return undefined;
     const timer = window.setInterval(async () => {
-      const status = await getStatus(state.projectId!);
-      setState((current) => ({ ...current, status }));
-      if (status.state === "completed") {
-        const results = await getResults(state.projectId!);
-        setState((current) => ({ ...current, status, results }));
+      try {
+        const status = await getStatus(state.projectId!);
+        setState((current) => ({ ...current, status, error: status.error ?? undefined }));
+        if (status.state === "completed") {
+          const results = await getResults(state.projectId!);
+          setState((current) => ({ ...current, status, results, error: undefined }));
+          setBusy(false);
+        }
+        if (status.state === "error") setBusy(false);
+      } catch (error) {
         setBusy(false);
+        setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Status polling failed" }));
       }
-      if (status.state === "error") setBusy(false);
     }, 1000);
     return () => window.clearInterval(timer);
   }, [state.projectId, state.status?.state]);
@@ -62,10 +78,16 @@ export default function App() {
       <Sidebar />
       <main className="min-h-screen pl-[254px] pr-4 pt-5 max-lg:px-4">
         <Header ready={backendReady} />
+        {state.error ? (
+          <div className="mb-4 rounded-md border border-red-400/30 bg-red-950/40 px-4 py-3 text-sm text-red-100">
+            {state.error}
+          </div>
+        ) : null}
         <Routes>
           <Route path="/" element={<Dashboard state={state} busy={busy} onUpload={(file) => handleUpload(file)} onProcess={handleProcess} />} />
           <Route path="/upload" element={<UploadPage state={state} busy={busy} onUpload={handleUpload} onProcess={handleProcess} />} />
           <Route path="/reconstruction" element={<ReconstructionPage state={state} />} />
+          <Route path="/viewer" element={<ReconstructionPage state={state} />} />
           <Route path="/tracking" element={<TrackingPage state={state} />} />
           <Route path="/export" element={<ExportPage state={state} />} />
           <Route path="/settings" element={<SettingsPage />} />

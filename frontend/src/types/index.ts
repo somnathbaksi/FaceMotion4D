@@ -79,4 +79,5 @@ export interface AppState {
   videoUrl?: string;
   status?: ProjectStatus;
   results?: ProjectResults;
+  error?: string;
 }

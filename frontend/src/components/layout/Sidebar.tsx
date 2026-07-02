@@ -6,6 +6,7 @@ const items = [
   { to: "/upload", label: "Upload", icon: Upload },
   { to: "/reconstruction", label: "Reconstruction", icon: Box },
   { to: "/tracking", label: "Tracking", icon: Target },
+  { to: "/viewer", label: "3D Viewer", icon: Waypoints },
   { to: "/export", label: "Export", icon: Download },
   { to: "/settings", label: "Settings", icon: Settings }
 ];
@@ -56,7 +57,7 @@ export function Sidebar() {
           </div>
         </div>
         <div className="rounded-md border border-slate-700/70 px-3 py-2 text-xs text-slate-300">
-          v1.0.0 <span className="mx-2 text-slate-500">•</span> MediaPipe CPU
+          v1.0.0 <span className="mx-2 text-slate-500">|</span> MediaPipe CPU
         </div>
       </div>
     </aside>
